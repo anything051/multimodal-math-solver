@@ -1,0 +1,13 @@
+# Install only on the ModelScope A10 instance.
+-r requirements-eval.txt
+
+# Existing repository versions, pinned for the remote inference environment.
+# The repository did not record the competition torch pin; 2.8.0 is the
+# reproducible choice used by this runbook and is not verified as identical.
+torch==2.8.0
+transformers==4.55.0
+accelerate==1.10.1
+tokenizers==0.21.0
+safetensors==0.6.2
+qwen-vl-utils==0.0.11
+huggingface-hub==0.34.4

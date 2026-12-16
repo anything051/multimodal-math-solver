@@ -57,10 +57,15 @@ def _is_correct(tag: str, prediction: Any, expected: Any) -> tuple[bool, bool]:
     if tag in ("填空题", "计算应用题"):
         predicted_number = _number_answer(prediction)
         expected_number = _number_answer(expected)
+        if expected_number is None:
+            # Short fill-in answers may be symbolic text; numeric answers
+            # retain the exact six-decimal checks and tolerance below.
+            if not isinstance(expected, str):
+                raise ValueError(f"invalid fill-in ground truth: {expected!r}")
+            valid_format = isinstance(prediction, str) and bool(prediction.strip())
+            return valid_format, valid_format and prediction.strip() == expected.strip()
         if predicted_number is None:
             return False, False
-        if expected_number is None:
-            raise ValueError(f"invalid six-decimal numeric ground truth: {expected!r}")
         difference = abs(predicted_number - expected_number)
         if expected_number == 0:
             # A zero reference has no meaningful relative error, so use an absolute 1e-6 floor.

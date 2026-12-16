@@ -1,0 +1,6 @@
+# CPU-only preparation, LaTeX answer normalization, and fixture tests.
+# Safe to install on a local machine; it does not install torch/CUDA packages.
+Pillow==13.0.0
+matplotlib==3.10.9
+latex2sympy2==1.9.1
+pytest==8.4.2
