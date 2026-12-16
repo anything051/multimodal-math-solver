@@ -25,6 +25,7 @@ output.jsonl
 *.safetensors
 *.pt
 *.pth
+eval_data/
 
 # Environment
 .env
