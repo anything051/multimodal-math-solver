@@ -196,7 +196,25 @@ result.jsonl
 
 `dataset/gt.jsonl` 保存测试集对应的标准答案，可与 `result.jsonl` 对比，用于快速验证推理结果。
 
-## 9. OCR Pipeline
+## 9. Evaluation / 评测
+
+官方评测集不可见，云端初赛和复赛评测数据未包含在本仓库；本地 `dataset/input.jsonl` 与 `dataset/gt.jsonl` 各有 20 道样例。仓库中的纯标准库脚本 `eval.py` 按 `image` 字段对齐预测与标准答案，复刻任务卡所述官方计分逻辑：选择题精确匹配单个选项字母，填空题和计算应用题要求答案保留六位小数并按 1% 相对误差判分，同时检查答案格式。标准答案为零时使用 `1e-6` 绝对误差。
+
+在仓库根目录运行：
+
+```bash
+python3 eval.py result.jsonl dataset/gt.jsonl
+```
+
+默认显示人类可读摘要；添加 `--json` 可输出机器可读报告：
+
+```bash
+python3 eval.py result.jsonl dataset/gt.jsonl --json
+```
+
+本地样例评测结果只反映这 20 道样例，不代表官方评测成绩。下文的 `67.2` 是官方综合算法得分（包含格式与时间惩罚），不是准确率。
+
+## 10. OCR Pipeline
 
 OCR 阶段使用 Ovis2.5-2B。
 
@@ -224,7 +242,7 @@ Prompt 约束包括：
 - 忽略页码、水印等无关信息
 - 固定结构输出
 
-## 10. Math Reasoning Pipeline
+## 11. Math Reasoning Pipeline
 
 OCR 输出传递给 Qwen2.5-Math-1.5B-Instruct。
 
@@ -248,7 +266,7 @@ Answer Validation
 Final Formatting
 ```
 
-## 11. Batch Inference
+## 12. Batch Inference
 
 当前主流程：
 
@@ -259,7 +277,7 @@ Math batch size: 16
 
 可根据显存大小调整。
 
-## 12. Error Handling
+## 13. Error Handling
 
 系统包含基础异常处理机制：
 
@@ -269,7 +287,7 @@ Math batch size: 16
 - 非法选择题答案进行格式检查
 - 数值结果统一格式化为六位小数
 
-## 13. Requirements
+## 14. Requirements
 
 主要依赖：
 
@@ -287,7 +305,7 @@ tqdm
 
 完整依赖请参考 `requirements.txt`。
 
-## 14. Notes
+## 15. Notes
 
 ### Model Weights
 
@@ -316,7 +334,7 @@ bash download_qwen_math_model.sh
 
 若出现 CUDA OOM，可优先降低 OCR / Math 的 batch size。
 
-## 15. Competition
+## 16. Competition
 
 该项目来源于：
 
@@ -332,9 +350,9 @@ bash download_qwen_math_model.sh
 - Error Handling
 - Output Validation
 
-实验过程中，算法得分由 `40.0` 提升至 `67.2`，整体提升约 `68%`。
+实验过程中，官方综合算法得分由 `40.0` 提升至 `67.2`，整体提升约 `68%`。这是包含格式与时间惩罚的综合得分，不是准确率。
 
-## 16. License
+## 17. License
 
 本仓库仅提供项目代码及少量测试数据。
 
