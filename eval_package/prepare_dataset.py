@@ -14,6 +14,7 @@ import json
 import math
 import re
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from collections import defaultdict
@@ -25,6 +26,11 @@ from typing import Any, Iterable
 DATASET_ID = "ecnu-icalk/cmm-math"
 DATASET_REVISION = "5b227e818a47ebfd0090b4fdcaac38cbf8cb7aa3"
 TEST_URL = f"https://huggingface.co/datasets/{DATASET_ID}/resolve/{DATASET_REVISION}/test_data.jsonl"
+IMAGE_ARCHIVE_SOURCES = {
+    "huggingface": f"https://huggingface.co/datasets/{DATASET_ID}/resolve/{DATASET_REVISION}/images.zip",
+    "hf-mirror": f"https://hf-mirror.com/datasets/{DATASET_ID}/resolve/{DATASET_REVISION}/images.zip",
+}
+DEFAULT_IMAGE_SOURCE = "huggingface"
 DEFAULT_MANIFEST = Path(__file__).with_name("sample_manifest.json")
 CHOICE_ANSWER = re.compile(r"^[A-F]$", re.IGNORECASE)
 PLAIN_NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$")
@@ -55,6 +61,32 @@ def download_test_rows() -> list[dict[str, Any]]:
     with urllib.request.urlopen(request, timeout=60) as response:
         content = response.read().decode("utf-8")
     return [json.loads(line) for line in content.splitlines() if line.strip()]
+
+
+def download_image_archive(source: str, destination: Path) -> Path:
+    """Download and cache the pinned image archive from a supported source."""
+    try:
+        url = IMAGE_ARCHIVE_SOURCES[source]
+    except KeyError as exc:
+        raise ValueError(f"unsupported image source {source!r}; choose from {', '.join(IMAGE_ARCHIVE_SOURCES)}") from exc
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.is_file() and zipfile.is_zipfile(destination):
+        return destination
+
+    partial = destination.with_name(destination.name + ".part")
+    request = urllib.request.Request(url, headers={"User-Agent": "cmm-math-eval-package/1.0"})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response, partial.open("wb") as output:
+            while chunk := response.read(1024 * 1024):
+                output.write(chunk)
+        if not zipfile.is_zipfile(partial):
+            raise ValueError(f"download from {source} is not a valid ZIP archive")
+        partial.replace(destination)
+    finally:
+        if partial.exists():
+            partial.unlink()
+    return destination
 
 
 def grade_band(level: str) -> str | None:
@@ -489,7 +521,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-dir", type=Path, default=Path("eval_data"))
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--image-dir", type=Path, help="Directory containing the test split's diagram files")
-    parser.add_argument("--image-archive", type=Path, help="Hugging Face images.zip already downloaded locally")
+    parser.add_argument("--image-archive", type=Path, help="Use a local images.zip instead of downloading one")
+    parser.add_argument(
+        "--source", choices=tuple(IMAGE_ARCHIVE_SOURCES), default=DEFAULT_IMAGE_SOURCE,
+        help=f"Image archive source when downloading (default: {DEFAULT_IMAGE_SOURCE})",
+    )
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--sample-size", type=int, default=500)
     parser.add_argument("--robust-size", type=int, default=100)
@@ -504,7 +540,8 @@ def main(argv: list[str] | None = None) -> int:
             manifest = stratified_manifest(rows, seed=args.seed, sample_size=args.sample_size, robust_size=args.robust_size)
         archive = args.image_archive
         if any(item["has_image"] for item in manifest["selected"]) and not args.image_dir and not archive:
-            parser.error("sample includes diagrams; pass an evaluation-only --image-dir or a verified test-only --image-archive")
+            archive_cache = Path(tempfile.gettempdir()) / f"cmm-math-images-{DATASET_REVISION}.zip"
+            archive = download_image_archive(args.source, archive_cache)
         result = prepare_rows(rows, args.output_dir, manifest=manifest, image_dir=args.image_dir, image_archive=archive, seed=args.seed)
     except Exception as exc:
         print(f"prepare_dataset.py: {exc}", file=sys.stderr)
