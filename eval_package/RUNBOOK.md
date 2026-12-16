@@ -82,13 +82,13 @@ python eval_package/run_eval.py \
 
 ## 6. 准备 500 题评测集并运行
 
-准备脚本只读取 Hugging Face `ecnu-icalk/cmm-math` 固定 revision 的 `test_data.jsonl`，不读取训练 JSONL。题目图片需要放在仅包含评测集图片的目录中，并通过 `--image-dir` 提供。Hugging Face 仓库列出的 `images.zip` 是否只含评测图片未核实；若它含训练图片，不要下载或传给脚本，先取得只含评测集图片的素材目录。
+准备脚本只读取 Hugging Face `ecnu-icalk/cmm-math` 固定 revision 的 `test_data.jsonl`，不读取训练 JSONL。若清单含图题且没有提供本地图片目录或 ZIP，脚本会按固定 revision 从 Hugging Face 下载 `images.zip` 到系统临时目录 `/tmp/cmm-math-images-<revision>.zip`，并只按已选题目的图片引用提取文件。探活确认该 ZIP 为 277,830,389 字节；它是否还包含训练图片以及全量 ZIP 的实际内容组成未核实。若已准备评测集图片目录，可传 `--image-dir` 跳过 ZIP 下载；可用 `--source hf-mirror` 切换到镜像。
 
 ```bash
 cd /mnt/workspace/repo
 python eval_package/prepare_dataset.py \
   --output-dir /mnt/workspace/eval_data \
-  --image-dir /mnt/workspace/cmm-math-test-images
+  --source huggingface
 python eval_package/run_eval.py \
   --data-dir /mnt/workspace/eval_data --validate-only
 python eval_package/run_eval.py \
