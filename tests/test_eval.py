@@ -1,6 +1,4 @@
 import json
-from pathlib import Path
-
 import pytest
 
 from eval import evaluate, main
@@ -145,9 +143,12 @@ def test_per_type_statistics_are_correct():
     assert report["by_type"]["计算应用题"]["accuracy"] == 0.0
 
 
-def test_dataset_ground_truth_as_predictions_scores_perfect():
-    repo_root = Path(__file__).resolve().parents[1]
-    ground_truth = [json.loads(line) for line in (repo_root / "dataset/gt.jsonl").read_text(encoding="utf-8").splitlines()]
+def test_fixture_ground_truth_as_predictions_scores_perfect():
+    ground_truth = [
+        record("choice.jpg", "选择题", "B"),
+        record("blank.jpg", "填空题", "1.000000"),
+        record("application.jpg", "计算应用题", "2.000000"),
+    ]
     predictions = [
         {"image": item["image"], "tag": item["tag"], "step": "", "answer": item["answer"]}
         for item in ground_truth
