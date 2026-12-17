@@ -94,7 +94,7 @@ def write_jsonl(output_path, data_list):
         for item in data_list:
             f.write(json.dumps(item, ensure_ascii=False) + "\n")
             
-def process_math(input_data):
+def process_math(input_data, *, strict=False):
     device = "cuda"
     model= AutoModelForCausalLM.from_pretrained(
         './model_math', 
@@ -159,6 +159,8 @@ def process_math(input_data):
         
         for i, response in enumerate(responses):
             pred_answer = extract_final_answer(response)
+            if strict and pred_answer is None:
+                raise ValueError("The model response did not contain a boxed final answer.")
             try:
                 # 尝试提取选择题选项
                 match = re.search(r'\b([ABCDEF])\b', pred_answer)
@@ -172,6 +174,15 @@ def process_math(input_data):
             
             # 格式化和最终检查
             ans = format_string_value(pred_answer)
+            if strict:
+                if batch_items[i]["tag"] == "选择题":
+                    if ans not in ["A", "B", "C", "D", "E", "F"]:
+                        raise ValueError("The model response did not contain a valid choice answer.")
+                else:
+                    try:
+                        float(ans)
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError("The model response did not contain a numeric answer.") from exc
             ans = recheck_answer(ans, batch_items[i]["tag"])
             
             out = {

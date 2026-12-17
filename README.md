@@ -26,6 +26,56 @@ Final Answer
 
 支持选择题、填空题、计算应用题、数学公式 LaTeX 结构化识别、批量推理、自动答案提取与格式化及基础异常降级处理。
 
+## FastAPI 接口（mock 默认）
+
+API 默认使用**不执行推理**的 mock 后端，不会导入模型代码，也不会下载 Ovis 或 Qwen 权重。mock 响应以 `status: "mock"` 和 `mock: true` 明确标识，`query`、`step`、`answer` 均为 `null`；这些字段不会伪装成模型结果。
+
+安装 API 依赖并启动本地服务：
+
+```bash
+python3 -m pip install -r requirements-api.txt
+uvicorn api:app --host 127.0.0.1 --port 8000
+```
+
+服务提供 `GET /health`、`POST /v1/solve` 和 FastAPI 交互文档 `/docs`（OpenAPI JSON：`/openapi.json`）。上传使用 `multipart/form-data`：`image` 必须是 JPEG、PNG 或 WebP（最大 10 MiB、20 MP），`tag` 必须为 `选择题`、`填空题` 或 `计算应用题`。
+
+示例请求：
+
+```bash
+curl -X POST http://127.0.0.1:8000/v1/solve \
+  -F 'image=@question.png;type=image/png' \
+  -F 'tag=选择题'
+```
+
+mock 响应示例：
+
+```json
+{
+  "status": "mock",
+  "backend": "mock",
+  "mock": true,
+  "image": {"filename": "question.png", "media_type": "image/png", "width": 1200, "height": 800},
+  "result": {"tag": "选择题", "query": null, "step": null, "answer": null}
+}
+```
+
+错误统一返回 `{"error":{"code":"...","message":"..."}}`，例如：
+
+```json
+{"error": {"code": "invalid_image", "message": "The uploaded file is not a valid image."}}
+```
+
+接口使用 400 表示空文件或损坏图片、413 表示图片大小/像素或完整请求体超限、415 表示不支持或不匹配的媒体类型、422 表示字段缺失或无效；未知路由/方法为 404/405，推理失败为 500。启用 real 后如果本地模型或推理依赖不可用，或 OCR 返回降级失败标记，则返回 503 `backend_unavailable`。
+
+要接入仓库已有的真实推理流程，先在本机按原有环境要求安装 `requirements.txt` 中的推理依赖，并把两个模型放在仓库内的 `model/` 与 `model_math/` 目录；之后用 `MATH_SOLVER_BACKEND=real uvicorn api:app --host 127.0.0.1 --port 8000` 启动。real 后端只调用这些本地目录中的 Ovis OCR 和 Qwen Math 流程；目录缺失时明确返回 503，不会自动下载模型。mock 与 real 共用响应结构，真实结果的 `query`、`step` 和 `answer` 来自原推理流水线。未配模型时本地真实推理尚未实跑。
+
+API 契约测试安装和运行方式：
+
+```bash
+python3 -m pip install -r requirements-api-test.txt
+python3 -m pytest -q
+```
+
 ## 1. Models
 
 ### OCR / Vision Model
